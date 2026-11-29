@@ -80,6 +80,9 @@ select { width: auto; padding: 8px 10px; }
 .acct-msg { font-size: .85rem; min-height: 1.2em; color: var(--muted); margin-top: 6px; }
 .acct-msg.bad { color: var(--warn); }
 .sync { font-size: .8rem; color: var(--muted); }
+.ghsync { font-size: .8rem; color: var(--muted); }
+.ghsync.ok { color: var(--accent); font-weight: 600; }
+.ghsync.bad { color: var(--warn); font-weight: 600; }
 .sync.ok { color: var(--accent); font-weight: 600; }
 .sync.bad { color: var(--warn); font-weight: 600; }
 

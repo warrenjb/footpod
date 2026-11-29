@@ -100,3 +100,13 @@ Full plates, base and lid together:
 |---|---|---|---|
 | `footpod_1set_z9v5pro_<material>.gcode` | 1 base + 1 lid | ~47 min | ~51 min |
 | `footpod_2sets_z9v5pro_<material>.gcode` | 2 bases + 2 lids (left and right pods) | ~1 h 33 min | ~1 h 41 min |
+
+## Google Health (optional)
+
+The Running and Leg lifts pages can add each finished workout to Google Health as an exercise session (`gh.js`). Runs go up as Running or Walking (auto by cadence, or chosen on the page) with steps. Leg-lift sets go up as Core training, with the reps in the notes. Only the first person in "Who's working out" is sent. Workouts finished while you're not connected wait on the phone and go up on the next Connect.
+
+One-time setup:
+1. In Google Cloud Console, create a project and enable **Google Health API**.
+2. Set up the **OAuth consent screen** as External, leave it in **Testing**, add your Google account under **Test users**, and add the scope `.../auth/googlehealth.activity_and_fitness.writeonly`.
+3. Create an **OAuth client ID** of type **Web application**. Under **Authorized JavaScript origins**, add `https://warrenjb.github.io`.
+4. On the Running page, turn on **Send workouts** in the Google Health card, paste the client ID, and tap **Connect Google Health**. Sign-in shows an "unverified app" warning: choose Continue. Each sign-in lasts about an hour.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foot Pod Running</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <style>
   .podhead { display: flex; align-items: center; gap: 8px; }
   .podhead .meta { margin-left: auto; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; text-align: right; }
@@ -52,6 +52,8 @@
   <div id="recList"></div>
 </div>
 
+<div class="card" id="ghCard"></div>
+
 <div class="card" id="acctCard"></div>
 
 <div class="overlay" id="countdown"><div class="num" id="cdNum">3</div><div class="what" id="cdWhat">Stand still</div></div>
@@ -79,8 +81,9 @@
   </div>
 </template>
 
-<script src="pod.js?v=8"></script>
-<script src="db.js?v=8"></script>
+<script src="pod.js?v=9"></script>
+<script src="db.js?v=9"></script>
+<script src="gh.js?v=9"></script>
 <script>
 const WINDOW_S = 5, MIN_STRIDE_S = 0.4, MAX_GAP_S = 2.5, RING = 4096;
 const ACC = FootPod.ACC, GYR = FootPod.GYR;
@@ -368,6 +371,7 @@ function loadMount(p) {
 // ---------- recording + saving ----------
 const getPerson = FootDB.personUI($('person'));
 FootDB.accountUI($('acctCard'), 'runs');
+GoogleHealth.ui($('ghCard'), { runType: true });
 
 $('recBtn').onclick = async () => {
   if (!rec) {
@@ -436,7 +440,18 @@ function finishRecording() {
   };
   recordings.unshift(item);
   renderRecordings();
-  if (item.seconds >= 10) FootDB.enqueue('footpod_runs', item.row);
+  if (item.seconds >= 10) {
+    FootDB.enqueue('footpod_runs', item.row);
+    // Google Health is one person's account, so only the first person's workouts go there.
+    if (item.row.person === FootDB.PEOPLE[0]) {
+      const cad = item.row.cadence_spm;
+      GoogleHealth.send({ id: item.client_id, start: new Date(r.start), end: new Date(end),
+        type: GoogleHealth.runType(cad), steps: item.steps, activeS: item.seconds,
+        label: 'Foot Pod run', notes: `Foot Pod: ${item.steps} steps, avg cadence ${cad ?? '–'} spm` +
+          (item.row.cadence_left_spm && item.row.cadence_right_spm ? ` (L ${Math.round(item.row.cadence_left_spm)} / R ${Math.round(item.row.cadence_right_spm)})` : '') });
+      renderRecordings();
+    }
+  }
   else FootDB.markSync(item.client_id, 'Too short to save (under 10 s)');
 }
 
@@ -479,7 +494,7 @@ function renderRecordings() {
     const lines = item.files.map(f =>
       `${f.side === 'L' ? 'Left' : 'Right'}: ${isNaN(f.cadence) ? '–' : Math.round(f.cadence)} spm, ${f.lost} lost packets, ${(f.blob.size / 1e6).toFixed(1)} MB`).join('<br>');
     div.innerHTML = `<div class="name"></div>
-      <div class="meta">${fmtDur(item.seconds)} · ${item.steps} steps · cadence ${item.row.cadence_spm ?? '–'} spm · ${FootDB.syncBadge(item.client_id)}<br>${lines}</div>
+      <div class="meta">${fmtDur(item.seconds)} · ${item.steps} steps · cadence ${item.row.cadence_spm ?? '–'} spm · ${FootDB.syncBadge(item.client_id)}${GoogleHealth.badge(item.client_id)}<br>${lines}</div>
       <div class="row"><button class="small dl">Download CSV${item.files.length > 1 ? 's' : ''}</button><button class="small sh" hidden>Share</button></div>`;
     div.querySelector('.name').textContent = `${item.label}_${item.stamp}`;
     div.querySelector('.dl').onclick = () => {

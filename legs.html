@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Foot Pod Leg Lifts</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <style>
   .ex-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .ex-grid label {
@@ -90,12 +90,15 @@
   <div id="sets"><p class="note">No sets yet.</p></div>
 </div>
 
+<div class="card" id="ghCard"></div>
+
 <div class="card" id="acctCard"></div>
 
 <div class="overlay" id="countdown"><div class="num" id="cdNum">3</div><div class="what" id="cdWhat">Get into position</div></div>
 
-<script src="pod.js?v=8"></script>
-<script src="db.js?v=8"></script>
+<script src="pod.js?v=9"></script>
+<script src="db.js?v=9"></script>
+<script src="gh.js?v=9"></script>
 <script>
 const $ = id => document.getElementById(id);
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -317,7 +320,16 @@ function stopSet() {
   };
   doneSets.unshift(row);
   renderSets();
-  if (reps > 0 || partials > 0) FootDB.enqueue('footpod_leg_lift_sets', row);
+  if (reps > 0 || partials > 0) {
+    FootDB.enqueue('footpod_leg_lift_sets', row);
+    if (reps > 0 && row.person === FootDB.PEOPLE[0]) {
+      const lr = row.reps_left !== null ? ` (L ${row.reps_left} / R ${row.reps_right})` : '';
+      GoogleHealth.send({ id: row.client_id, start: new Date(s.start), end: new Date(end), type: 'CORE_TRAINING',
+        label: EXERCISES[row.exercise].name, notes: `${EXERCISES[row.exercise].name}: ${reps} reps${lr}` +
+          (partials ? `, ${partials} partial` : '') });
+      renderSets();
+    }
+  }
   else FootDB.markSync(row.client_id, 'Empty set, not saved');
   updateButtons();
 }
@@ -351,7 +363,7 @@ function renderSets() {
     const lr = r.reps_left !== null ? ` (L ${r.reps_left} / R ${r.reps_right})` : '';
     div.innerHTML = `<span><span class="n">Set ${doneSets.length - i}</span> · ${EXERCISES[r.exercise].name} · ${r.person} · ${r.reps} reps${lr}` +
       `${r.partials ? ` · ${r.partials} partial` : ''}<br><span class="d">${fmtDur(r.duration_ms / 1000)}${r.avg_pace_s ? ` · ${r.avg_pace_s}s per rep` : ''}</span></span>` +
-      FootDB.syncBadge(r.client_id);
+      FootDB.syncBadge(r.client_id) + GoogleHealth.badge(r.client_id);
     $('sets').appendChild(div);
   });
   FootDB.flush();
@@ -411,6 +423,7 @@ function frame() {
 
 const getPerson = FootDB.personUI($('person'));
 FootDB.accountUI($('acctCard'), 'sets');
+GoogleHealth.ui($('ghCard'));
 window.addEventListener('beforeunload', e => { if (armed) { e.preventDefault(); e.returnValue = ''; } });
 applyExercise();
 updateButtons();
