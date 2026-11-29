@@ -7,7 +7,7 @@ const GoogleHealth = (() => {
   const GIS_SRC = 'https://accounts.google.com/gsi/client';
   // OAuth "Web application" client ID from your Google Cloud project. It's public by design.
   // Leave empty to paste it on the page instead (saved on this phone).
-  const DEFAULT_CLIENT_ID = '';
+  const DEFAULT_CLIENT_ID = '78088744853-k8f7odoum4qqu321nis04e6742urqhdk.apps.googleusercontent.com';
   const K = { cid: 'gh_client_id', on: 'gh_enabled', tok: 'gh_token', q: 'gh_pending', st: 'gh_status' };
 
   const load = (k, d, s = localStorage) => { try { const v = s.getItem(k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } };
