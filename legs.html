@@ -181,7 +181,7 @@ const handlers = {
   onChange: () => updateButtons()
 };
 const pods = { L: new FootPod.Pod('L', handlers), R: new FootPod.Pod('R', handlers) };
-for (const p of Object.values(pods)) Object.assign(p, { lp: null, ref: null, angle: NaN, cap: null });
+for (const p of Object.values(pods)) Object.assign(p, { lp: null, ref: null, angle: NaN, cap: null, axisSum: [0, 0, 0], axisN: 0 });
 const conn = FootPod.connectionUI($('connCard'), pods);
 if (!FootPod.supported) $('unsupported').style.display = 'block';
 
@@ -194,12 +194,30 @@ function onSample(p, a) {
     for (let i = 0; i < 3; i++) p.cap.s[i] += a[i];
     const m = Math.hypot(...a); p.cap.m += m; p.cap.m2 += m * m;
   }
-  if (p.ref) {
-    const d = p.lp[0] * p.ref[0] + p.lp[1] * p.ref[1] + p.lp[2] * p.ref[2];
-    const c = d / (Math.hypot(...p.lp) * Math.hypot(...p.ref));
-    p.angle = Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI;
-  }
+  if (p.ref) p.angle = liftAngle(p);
   if (armed) updateChannels(p);
+}
+
+// Lift angle. Total tilt from the Start position also picks up the foot twisting
+// (toes turning in or out). So each pod learns the axis its leg actually swings about
+// from the big movements in the set, and only rotation about that axis counts.
+const unit = v => { const m = Math.hypot(...v) || 1; return v.map(x => x / m); };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const AXIS_MIN_SAMPLES = 40;    // ~0.1 s of clearly lifted samples before trusting the axis
+function liftAngle(p) {
+  const r = unit(p.ref), g = unit(p.lp);
+  const total = Math.acos(Math.max(-1, Math.min(1, dot(r, g)))) * 180 / Math.PI;
+  const c = cross(r, g);
+  if (armed && total >= Math.max(10, thr.partial)) {      // learn from clearly lifted moments
+    for (let i = 0; i < 3; i++) p.axisSum[i] += c[i];
+    p.axisN++;
+  }
+  if (p.axisN < AXIS_MIN_SAMPLES) return total;           // first rep: plain tilt
+  const a = unit(p.axisSum);
+  const rp = unit(r.map((v, i) => v - dot(r, a) * a[i]));  // drop the part along the swing axis
+  const gp = unit(g.map((v, i) => v - dot(g, a) * a[i]));
+  return Math.atan2(dot(a, cross(rp, gp)), dot(rp, gp)) * 180 / Math.PI;
 }
 
 // ---------- counting ----------
@@ -286,6 +304,7 @@ async function finishStart(live) {
     if (!c || c.n < 50) continue;
     p.ref = c.s.map(v => v / c.n);
     p.lp = p.ref.slice();
+    p.axisSum = [0, 0, 0]; p.axisN = 0;
     const sd = Math.sqrt(Math.max(0, c.m2 / c.n - (c.m / c.n) ** 2));
     if (sd > 0.06) moved.push(p.side === 'L' ? 'left' : 'right');
   }
